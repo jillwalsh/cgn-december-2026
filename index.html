@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Head Coach Base Salaries</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --pink: #FC0140; --gray: #6D6D6D; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; font-family: 'Mukta', sans-serif; color: #222; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { padding: 12px 16px 10px; background: #fff; border-bottom: 1px solid #e5e5e5; }
+  h1 { font-size: 22px; line-height: 1.2; margin: 0 0 2px; font-weight: 600; }
+  .sub { font-size: 14px; color: var(--gray); margin: 0 0 10px; }
+  #chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-family: inherit; font-size: 14px; padding: 3px 12px; border-radius: 999px;
+          border: 1px solid var(--gray); background: #fff; color: var(--gray); cursor: pointer; }
+  .chip:hover { border-color: var(--pink); color: var(--pink); }
+  .chip.active { background: var(--pink); border-color: var(--pink); color: #fff; }
+  .school-label { font-family: 'Mukta', sans-serif; font-size: 12px; font-weight: 600; line-height: 16px;
+                  color: #333; text-align: center; white-space: nowrap; pointer-events: none;
+                  text-shadow: -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff, 1px 1px 0 #fff,
+                               0 0 3px #fff, 0 0 3px #fff; }
+  #map { flex: 1; min-height: 0; background: #f2f2f2; }
+  .leaflet-container { font-family: 'Mukta', sans-serif; }
+  .legend { background: rgba(255,255,255,.93); padding: 8px 10px; border-radius: 6px;
+            font-size: 13px; line-height: 1.35; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .legend .row { display: flex; align-items: flex-end; gap: 12px; margin: 4px 0 6px; }
+  .legend .size { text-align: center; font-size: 12px; color: #444; }
+  .legend .dot { display: block; margin: 0 auto 2px; border-radius: 50%; }
+  .legend .key { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .legend .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .leaflet-popup-content { font-size: 14px; line-height: 1.35; margin: 12px 14px; }
+  .leaflet-popup-content .school { font-size: 16px; font-weight: 600; }
+  .leaflet-popup-content .money { font-size: 18px; font-weight: 600; color: var(--pink); }
+  .leaflet-popup-content .note { color: var(--gray); font-size: 13px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Head Coach Base Salaries</h1>
+    <p class="sub">Larger circles indicate larger base salaries. Base salaries don't include academic and performance incentives. Schools without salary information are not shown, and schools with outdated base salaries are shown in gray. Hover over a circle to view the school and salary. Zoom in to see more labels.</p>
+    <div id="chips"></div>
+  </header>
+  <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const DATA = [{"name": "Alabama", "conf": "SEC", "lat": 33.21439966, "lng": -87.54576647, "coach": "Ashley Johnston", "salary": 275000.0, "year": 2027}, {"name": "Arizona", "conf": "Big 12", "lat": 32.23286613, "lng": -110.9500859, "coach": "John Court", "salary": 125000.0, "year": 2027}, {"name": "Arizona State", "conf": "Big 12", "lat": 33.41728, "lng": -111.935499, "coach": "Jay Santos", "salary": 124000.0, "year": 2018}, {"name": "Ball State", "conf": "MAC", "lat": 40.19996994, "lng": -85.40877746, "coach": "Joanna Saleem", "salary": 74263.0, "year": 2027}, {"name": "Boise State", "conf": "Mountain West", "lat": 43.60440317, "lng": -116.2057889, "coach": "Tina Bird", "salary": 103854.4, "year": 2026}, {"name": "Bowling Green", "conf": "MAC", "lat": 41.377036, "lng": -83.637531, "coach": "Brittney Emmons", "salary": 70000.0, "year": 2025}, {"name": "California", "conf": "ACC", "lat": 37.875759, "lng": -122.24851, "coach": "Geralen Stack-Eaton", "salary": 185000.0, "year": 2027}, {"name": "Central Michigan", "conf": "MAC", "lat": 43.586742, "lng": -84.774813, "coach": "Christine MacDonald", "salary": 104538.0, "year": 2025}, {"name": "Clemson", "conf": "ACC", "lat": 34.677329, "lng": -82.834463, "coach": "Elisabeth Crandall-Howell", "salary": 225000.0, "year": 2027}, {"name": "Eastern Michigan", "conf": "MAC", "lat": 42.250277, "lng": -83.625156, "coach": "Katie Minasola", "salary": 85399.76, "year": 2026}, {"name": "Florida", "conf": "SEC", "lat": 29.638248, "lng": -82.361195, "coach": "Jenny Rowland", "salary": 321000.0, "year": 2027}, {"name": "Georgia", "conf": "SEC", "lat": 33.937727, "lng": -83.37143, "coach": "Cecile Canqueteau-Landi", "salary": 300000.0, "year": 2025}, {"name": "Illinois", "conf": "Big Ten", "lat": 40.1083116, "lng": -88.22848166, "coach": "Josh Nilson", "salary": 160000.0, "year": 2026}, {"name": "Illinois State", "conf": "MIC", "lat": 40.50972361, "lng": -88.9923395, "coach": "Cassandra Ringer", "salary": 72000.0, "year": 2027}, {"name": "Iowa", "conf": "Big Ten", "lat": 41.66069518, "lng": -91.535698, "coach": "Jen Llewellyn", "salary": 155000.0, "year": 2024}, {"name": "Kent State", "conf": "MAC", "lat": 41.151603, "lng": -81.337128, "coach": "Austyn Fobes", "salary": 70000.0, "year": 2026}, {"name": "Kentucky", "conf": "SEC", "lat": 38.028761, "lng": -84.502517, "coach": "Tim Garrison", "salary": 260000.0, "year": 2027}, {"name": "LSU", "conf": "SEC", "lat": 30.41273915, "lng": -91.18072747, "coach": "Jay Clark", "salary": 400000.0, "year": 2027}, {"name": "Maryland", "conf": "Big Ten", "lat": 38.98860655, "lng": -76.93970412, "coach": "Brett Nelligan", "salary": 160000.0, "year": 2027}, {"name": "Michigan", "conf": "Big Ten", "lat": 42.27803, "lng": -83.736564, "coach": "Maile'ana Kanewa-Hermelyn", "salary": 219300.0, "year": 2027}, {"name": "Michigan State", "conf": "Big Ten", "lat": 42.72476, "lng": -84.473639, "coach": "Mike Rowe", "salary": 155000.0, "year": 2027}, {"name": "Minnesota", "conf": "Big Ten", "lat": 44.97788627, "lng": -93.23535212, "coach": "Jenny Hansen", "salary": 170000.0, "year": 2027}, {"name": "Missouri", "conf": "SEC", "lat": 38.941015, "lng": -92.326429, "coach": "Shannon Welker", "salary": 185451.3, "year": 2022}, {"name": "N.C. State", "conf": "ACC", "lat": 35.78511061, "lng": -78.67451716, "coach": "Kim Landrus", "salary": 112000.0, "year": 2023}, {"name": "Nebraska", "conf": "Big Ten", "lat": 40.82178693, "lng": -96.70066318, "coach": "Nicole Jones", "salary": 190000.0, "year": 2027}, {"name": "North Carolina", "conf": "ACC", "lat": 35.91216532, "lng": -79.05096942, "coach": "Danna Durante", "salary": 185000.0, "year": 2027}, {"name": "Northern Illinois", "conf": "MAC", "lat": 41.93379093, "lng": -88.7660647, "coach": "Dawnita Teague", "salary": 77000.0, "year": 2026}, {"name": "Oklahoma", "conf": "SEC", "lat": 35.20806903, "lng": -97.44569235, "coach": "K.J. Kindler", "salary": 300000.0, "year": 2027}, {"name": "Oregon State", "conf": "Pac-12", "lat": 44.563109, "lng": -123.278711, "coach": "Tanya Chaplin", "salary": 245004.0, "year": 2027}, {"name": "Rhode Island College", "conf": "NCGA-East", "lat": 41.84265959, "lng": -71.46691478, "coach": "Monica Mesalles Nassi", "salary": 28980.0, "year": 2027}, {"name": "Rutgers", "conf": "Big Ten", "lat": 40.49953534, "lng": -74.44700726, "coach": "Anastasia Candia", "salary": 150000.0, "year": 2027}, {"name": "Sacramento State", "conf": "MPSF", "lat": 38.55990059, "lng": -121.422416, "coach": "Melissa Genovese", "salary": 81480.0, "year": 2027}, {"name": "San Jose State", "conf": "Mountain West", "lat": 37.33750869, "lng": -121.8804585, "coach": "Joanne Bowers", "salary": 149832.0, "year": 2025}, {"name": "Southern Utah", "conf": "MPSF", "lat": 37.674617, "lng": -113.070146, "coach": "Scotty Bauman", "salary": 100000.0, "year": 2021}, {"name": "Towson", "conf": "EAGL", "lat": 39.3930079, "lng": -76.61226756, "coach": "Jay Ramirez", "salary": 61000.0, "year": 2019}, {"name": "UC Davis", "conf": "MPSF", "lat": 38.53820558, "lng": -121.75103, "coach": "Tanya Ho Gomez", "salary": 111835.78, "year": 2027}, {"name": "UCLA", "conf": "Big Ten", "lat": 34.0688923, "lng": -118.4439005, "coach": "Janelle McDonald", "salary": 230000.0, "year": 2027}, {"name": "Utah", "conf": "Big 12", "lat": 40.76248351, "lng": -111.846044, "coach": "Carly Dockendorf", "salary": 224973.0, "year": 2026}, {"name": "Utah State", "conf": "Mountain West", "lat": 41.740748, "lng": -111.81391, "coach": "Kristin White", "salary": 165000.0, "year": 2027}, {"name": "UW-Eau Claire", "conf": "WIAC", "lat": 44.79843117, "lng": -91.50043158, "coach": "Jessie DeZiel", "salary": 38000.0, "year": 2022}, {"name": "UW-La Crosse", "conf": "WIAC", "lat": 43.81539006, "lng": -91.23012479, "coach": "Kasey Crawford", "salary": 63400.14, "year": 2027}, {"name": "UW-Oshkosh", "conf": "WIAC", "lat": 44.02498538, "lng": -88.54928178, "coach": "Lauren Karnitz", "salary": 53025.0, "year": 2021}, {"name": "UW-Stout", "conf": "WIAC", "lat": 44.871765, "lng": -91.925269, "coach": "Kj Wheeler", "salary": 55357.44, "year": 2027}, {"name": "Washington", "conf": "Big Ten", "lat": 47.65577518, "lng": -122.3108022, "coach": "Jessa Hansen Parker", "salary": 135000.0, "year": 2024}, {"name": "West Virginia", "conf": "Big 12", "lat": 39.63468, "lng": -79.953926, "coach": "Jason Butts", "salary": 140000.0, "year": 2027}, {"name": "Western Michigan", "conf": "MAC", "lat": 42.28079931, "lng": -85.61348244, "coach": "Penny Jernigan", "salary": 75013.0, "year": 2025}];
+const POWER = ["SEC", "Big Ten", "Big 12", "ACC", "Pac-12"];
+const STALE_BEFORE = 2024;
+const PINK = "#FC0140";
+const GRAY = "#6D6D6D";
+
+// Circle AREA is proportional to salary. The scale is fixed, so circles keep
+// the same size when you change the filter and stay comparable.
+const MAX_SALARY = Math.max(...DATA.map(d => d.salary));
+// The biggest circle shrinks in small windows so circles don't pile up.
+const R_MAX = Math.max(12, Math.min(26, document.getElementById("map").clientWidth / 40));
+const radius = s => R_MAX * Math.sqrt(s / MAX_SALARY);
+const money = n => "$" + Math.round(n).toLocaleString("en-US");
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isStale = d => d.year < STALE_BEFORE;
+
+// ---- Map -------------------------------------------------------------------
+const map = L.map("map", { zoomSnap: 0.25 });
+L.tileLayer(
+  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+  { maxZoom: 12, attribution: "Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ" }
+).addTo(map);
+// Start zoomed out so the whole lower 48 fits, whatever the window size.
+map.fitBounds([[24.5, -125.0], [49.6, -66.5]], { padding: [8, 8] });
+
+// ---- State outlines (drawn under the circles, ignore the mouse) ---------------
+const STATES_INLINE = null;
+const STATES_URLS = ["https://cdn.jsdelivr.net/gh/PublicaMundi/MappingAPI@master/data/geojson/us-states.json", "https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json"];
+map.createPane("states");
+map.getPane("states").style.zIndex = 250;   // above the basemap (200), below the circles (400)
+function addStates(geojson) {
+  L.geoJSON(geojson, {
+    pane: "states",
+    interactive: false,
+    style: { color: "#A8A8A8", weight: 1, fillColor: "#FFFFFF", fillOpacity: 0.55 },
+  }).addTo(map);
+}
+if (STATES_INLINE) {
+  addStates(STATES_INLINE);
+} else {
+  (async () => {
+    for (const url of STATES_URLS) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        addStates(await res.json());
+        return;
+      } catch (e) { /* try the next URL */ }
+    }
+  })();
+}
+
+const layer = L.layerGroup().addTo(map);
+
+// ---- School name labels (no two labels overlap) -------------------------------
+// Each label is centered on its circle. Labels are placed biggest salary first, and a label
+// that would overlap one already placed is left off until there is room (zoom in or filter).
+const labelLayer = L.layerGroup().addTo(map);
+let visible = [];
+const measureCtx = document.createElement("canvas").getContext("2d");
+const LABEL_H = 16;
+function labelWidth(text) {
+  measureCtx.font = "600 12px Mukta, sans-serif";
+  return Math.ceil(measureCtx.measureText(text).width) + 6;
+}
+const overlaps = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+function updateLabels() {
+  labelLayer.clearLayers();
+  const size = map.getSize();
+  const items = visible.map(d => {
+    const p = map.latLngToContainerPoint([d.lat, d.lng]);
+    const r = radius(d.salary);
+    return { d, p };
+  });
+  const placed = [];
+  items.forEach(it => {
+    const w = labelWidth(it.d.name), h = LABEL_H, { p } = it;
+    const box = { x1: p.x - w / 2, y1: p.y - h / 2, x2: p.x + w / 2, y2: p.y + h / 2 };
+    if (box.x1 < 4 || box.y1 < 4 || box.x2 > size.x - 4 || box.y2 > size.y - 4) return;
+    if (placed.some(b => overlaps(box, b))) return;
+    placed.push(box);
+    L.marker([it.d.lat, it.d.lng], {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "school-label", html: esc(it.d.name), iconSize: [w, h], iconAnchor: [w / 2, h / 2] }),
+    }).addTo(labelLayer);
+  });
+}
+map.on("moveend resize", updateLabels);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(updateLabels);
+
+// ---- Legend ----------------------------------------------------------------
+const legend = L.control({ position: "bottomleft" });
+legend.onAdd = () => {
+  const div = L.DomUtil.create("div", "legend");
+  const sizes = [50000, 150000, 300000].filter(s => s <= MAX_SALARY);
+  const dots = sizes.map(s => {
+    const d = radius(s) * 2;
+    return `<div class="size"><span class="dot" style="width:${d}px;height:${d}px;` +
+           `border:1.5px solid ${PINK};background:${PINK}40"></span>${money(s)}</div>`;
+  }).join("");
+  div.innerHTML =
+    `<b>Base salary</b><div class="row">${dots}</div>` +
+    `<div class="key"><span class="swatch" style="background:${PINK}"></span>Salary year ${STALE_BEFORE} or later</div>` +
+    `<div class="key"><span class="swatch" style="background:${GRAY}"></span>Older figure (before ${STALE_BEFORE})</div>`;
+  return div;
+};
+legend.addTo(map);
+
+// ---- Filters ---------------------------------------------------------------
+const confCounts = {};
+DATA.forEach(d => { confCounts[d.conf] = (confCounts[d.conf] || 0) + 1; });
+// One button per power conference (in the order listed in POWER_CONFERENCES), plus "All".
+const filters = [
+  { id: "all", label: `All (${DATA.length})`, test: () => true },
+  ...POWER.map(c => ({ id: "c:" + c, label: `${c} (${confCounts[c] || 0})`, test: d => d.conf === c })),
+];
+let current = "all";
+
+const chipsEl = document.getElementById("chips");
+filters.forEach(f => {
+  const b = document.createElement("button");
+  b.className = "chip" + (f.id === current ? " active" : "");
+  b.textContent = f.label;
+  b.addEventListener("click", () => {
+    current = f.id;
+    chipsEl.querySelectorAll(".chip").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    render();
+  });
+  chipsEl.appendChild(b);
+});
+
+// ---- Drawing ---------------------------------------------------------------
+function popupHtml(d) {
+  return `<div class="school">${esc(d.name)}</div>` +
+         (d.coach ? `<div>${esc(d.coach)}, head coach</div>` : "") +
+         `<div class="money">${money(d.salary)} (${d.year})</div>` +
+         `<div>${esc(d.conf)}</div>` +
+         (isStale(d) ? `<div class="note">Older figure, so the current salary may be different.</div>` : "");
+}
+
+function render() {
+  layer.clearLayers();
+  const f = filters.find(x => x.id === current);
+  const subset = DATA.filter(f.test).sort((a, b) => b.salary - a.salary); // big circles first, small on top
+  subset.forEach(d => {
+    const col = isStale(d) ? GRAY : PINK;
+    const c = L.circleMarker([d.lat, d.lng], {
+      radius: radius(d.salary), color: col, weight: 1.5, fillColor: col, fillOpacity: 0.45,
+    });
+    c.bindTooltip(`<b>${esc(d.name)}</b><br>${money(d.salary)} (${d.year})`, { sticky: true });
+    c.bindPopup(popupHtml(d));
+    c.on("mouseover", () => c.setStyle({ fillOpacity: 0.75 }));
+    c.on("mouseout",  () => c.setStyle({ fillOpacity: 0.45 }));
+    c.addTo(layer);
+  });
+  visible = subset;
+  updateLabels();
+}
+render();
+</script>
+</body>
+</html>
